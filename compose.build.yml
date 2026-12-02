@@ -1,0 +1,19 @@
+# Builds and pushes the Preppr images to the private registry; compose.deploy.yml runs them.
+#   docker login docker.ninesun.de
+#   pnpm docker:build   (docker compose -f compose.build.yml build)
+#   pnpm docker:push    (docker compose -f compose.build.yml push)
+# PREPPR_TAG picks the tag (default: latest).
+name: preppr-build
+
+services:
+  api:
+    image: docker.ninesun.de/preppr/api:${PREPPR_TAG:-latest}
+    build: { context: ., target: api }
+
+  web:
+    image: docker.ninesun.de/preppr/web:${PREPPR_TAG:-latest}
+    build: { context: ., target: web }
+
+  site:
+    image: docker.ninesun.de/preppr/site:${PREPPR_TAG:-latest}
+    build: { context: ., target: site }

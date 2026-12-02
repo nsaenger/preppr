@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "./out-tsc/app",
+    "types": [],
+    "lib": ["ES2022", "DOM"],
+    "experimentalDecorators": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true
+  },
+  "files": ["src/main.ts"],
+  "include": ["src/**/*.ts", "../../packages/core/src/**/*.ts"],
+  "exclude": ["src/**/*.spec.ts", "../../packages/core/src/migrate.ts"],
+  "angularCompilerOptions": {
+    "strictTemplates": true,
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true
+  }
+}

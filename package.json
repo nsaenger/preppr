@@ -1,0 +1,30 @@
+{
+  "name": "preppr",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "dev": "docker compose -f compose.dev.yml up --build --watch",
+    "dev:down": "docker compose -f compose.dev.yml down",
+    "db:up": "docker compose -f compose.dev.yml up -d postgres",
+    "migrate": "pnpm --filter @preppr/core migrate",
+    "dev:api": "pnpm --filter @preppr/api dev",
+    "dev:web": "pnpm --filter @preppr/web dev",
+    "build:web": "pnpm --filter @preppr/web build",
+    "dev:site": "pnpm --filter @preppr/site dev",
+    "build:site": "pnpm --filter @preppr/site build",
+    "android:sync": "pnpm --filter @preppr/web android:sync",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "docker:run": "docker compose -f compose.deploy.yml up -d",
+    "docker:pull": "docker compose -f compose.deploy.yml pull",
+    "docker:build": "docker compose -f compose.build.yml build",
+    "docker:push": "docker compose -f compose.build.yml push"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "~5.8.3",
+    "vitest": "^3.2.4"
+  }
+}

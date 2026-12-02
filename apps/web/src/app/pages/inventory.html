@@ -1,0 +1,243 @@
+@if (!store.ready()) {
+  <p class="label">{{ 'common.loading' | t }}</p>
+} @else if (!inventory()) {
+  <p class="panel p-6 normal-case tracking-normal">{{ 'inv.notFound' | t }}</p>
+  <a class="mt-3 inline-block text-accent underline" routerLink="/inventories">{{ 'common.back' | t }}</a>
+} @else {
+  <section class="flex flex-col gap-4">
+    <a class="label self-start hover:text-accent" routerLink="/inventories">◂ {{ 'nav.inventories' | t }}</a>
+    <div class="flex flex-wrap items-center gap-3">
+      <span class="tag text-lg">INV</span>
+      <h1 class="font-display text-3xl font-bold text-accent">{{ inventory()!.name }}</h1>
+      @if (inventory()!.archived) { <span class="label border border-line px-1">{{ 'inv.archived' | t }}</span> }
+      <span class="hidden h-px flex-1 bg-line sm:block"></span>
+      <span class="text-sm"><span class="label">{{ 'inv.entries' | t }} </span>{{ activeCount() }}</span>
+    </div>
+
+    <!-- store form -->
+    <form class="panel flex flex-col gap-3 p-3" (ngSubmit)="storeNew()">
+      <div class="flex items-center gap-2">
+        <span class="h-2 w-2 bg-accent"></span>
+        <h2 class="font-display text-lg text-accent">{{ 'stock.add' | t }}</h2>
+      </div>
+      <div class="flex flex-col gap-2">
+        <div class="flex flex-wrap items-end gap-2">
+          <div class="w-full sm:w-64">
+            <label class="label block" for="barcode">{{ 'catalog.barcode' | t }}</label>
+            <input id="barcode" class="field font-mono" name="barcode" inputmode="numeric" autocomplete="off" maxlength="64"
+                   [ngModel]="barcode()" (ngModelChange)="barcode.set($event); lookup.set('idle')" (blur)="onBarcode()" (keydown.enter)="$event.preventDefault(); onBarcode()" />
+          </div>
+          <button type="button" class="border border-ink px-3 py-2 text-sm hover:border-accent hover:text-accent" (click)="onBarcode()">{{ 'catalog.lookup' | t }}</button>
+        </div>
+        @switch (lookup()) {
+          @case ('item') { <p class="hint mt-0 text-accent">{{ 'catalog.foundItem' | t }}</p> }
+          @case ('catalog') { <p class="hint mt-0 text-accent">{{ 'catalog.foundLocal' | t }}</p> }
+          @case ('server') { <p class="hint mt-0 text-accent">{{ 'catalog.foundServer' | t }}</p> }
+          @case ('off') { <p class="hint mt-0 text-accent">{{ 'catalog.foundOff' | t }} <span class="text-dim">{{ 'off.attribution' | t }}</span></p> }
+          @case ('searching') { <p class="hint mt-0">{{ 'catalog.searching' | t }}</p> }
+          @case ('notfound') { <p class="hint mt-0">{{ 'catalog.notFound' | t }}</p> }
+          @case ('error') { <p class="hint mt-0 text-red-400">{{ 'catalog.serverError' | t }}</p> }
+          @case ('ask') {
+            <div class="flex flex-wrap items-center gap-3 border-l-4 border-accent bg-surface-2 p-2 text-sm normal-case tracking-normal">
+              <span>{{ 'catalog.askServer' | t }} <span class="font-mono text-dim">{{ lookupTarget() }}</span></span>
+              <button type="button" class="text-accent underline" (click)="searchServer()">{{ 'catalog.askYes' | t }}</button>
+              <button type="button" class="text-dim underline" (click)="tryOff()">{{ 'catalog.askNo' | t }}</button>
+            </div>
+          }
+        }
+      </div>
+
+      <div class="grid gap-3 md:grid-cols-6">
+        <div class="md:col-span-2">
+          <label class="label block" for="item">{{ 'stock.item' | t }}</label>
+          <pr-item-combobox inputId="item" [placeholder]="'stock.itemPlaceholder' | t" [(value)]="itemName" (picked)="onPick($event)" />
+        </div>
+        <div>
+          <label class="label block" for="cat">{{ 'stock.category' | t }}</label>
+          <select id="cat" class="field" name="cat" [disabled]="!!match()" [ngModel]="formCategory()?.id" (ngModelChange)="setCategory($event)">
+            @for (c of categories(); track c.id) { <option [value]="c.id">{{ catName(c) }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="label block" for="unit">{{ 'stock.unit' | t }}</label>
+          <select id="unit" class="field" name="unit" [disabled]="!!match()" [ngModel]="formUnit()" (ngModelChange)="unit.set($event)">
+            @for (u of match() ? unitsFor(formCategory(), formUnit()) : allowedUnits(); track u) { <option [value]="u">{{ unitLabel(u) }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="label block" for="qty">{{ 'stock.quantity' | t }}</label>
+          <input id="qty" class="field" name="qty" type="number" min="0" step="any" inputmode="decimal" [(ngModel)]="quantity" />
+        </div>
+        @if (has(formCategory(), 'expiry')) {
+          <div>
+            <label class="label block" for="exp">{{ 'stock.expiry' | t }}</label>
+            <input id="exp" class="field" name="exp" type="date" [(ngModel)]="expiry" />
+          </div>
+        }
+        <div class="md:col-span-2">
+          <label class="label block" for="loc">{{ 'stock.location' | t }}</label>
+          <input id="loc" class="field" name="loc" maxlength="120" [placeholder]="'stock.locationPlaceholder' | t" [(ngModel)]="location" />
+        </div>
+      </div>
+
+      <div class="grid gap-3 lg:grid-cols-2">
+        <pr-item-trait-fields class="contents" [category]="formCategory()" [unit]="formUnit()" [draft]="formItemDraft()" [disabled]="!!match()" />
+        <pr-stock-trait-fields class="contents" [category]="formCategory()" [draft]="newStock()" />
+      </div>
+
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+        @if (match()) { <p class="hint mt-0">{{ 'stock.existingItem' | t }}</p> }
+        <button class="btn" type="submit">{{ 'stock.submit' | t }}</button>
+      </div>
+    </form>
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+    <label class="flex items-center gap-2 self-end text-sm">
+      <input type="checkbox" class="accent-[var(--pr-accent)]" [ngModel]="showEmpty()" (ngModelChange)="showEmpty.set($event)" />
+      {{ 'stock.showEmpty' | t }}
+    </label>
+
+    <!-- stock grouped by category -->
+    @if (!groups().length) {
+      <p class="panel p-6 text-center normal-case tracking-normal text-dim">{{ 'stock.empty' | t }}</p>
+    }
+    @for (g of groups(); track g.key) {
+      <div class="panel">
+        <div class="flex items-center gap-3 border-b border-line px-3 py-2">
+          <span class="h-2 w-2 bg-accent"></span>
+          <h2 class="font-display text-lg text-accent">{{ catName(g.category) }}</h2>
+          <span class="label">{{ g.rows.length }}</span>
+          @if (has(g.category, 'sensitive')) { <span class="label ml-auto border border-accent px-1 text-accent">{{ 'trait.sensitive' | t }}</span> }
+        </div>
+
+        @if (g.hidden) {
+          <form class="hatch flex flex-col gap-2 p-4 sm:flex-row sm:items-end" (ngSubmit)="reveal()">
+            <div class="flex-1">
+              <p class="mb-2 bg-bg p-1 text-sm normal-case tracking-normal">{{ 'sensitive.hidden' | t }}</p>
+              <label class="label block" [for]="'reveal-' + g.key">{{ 'login.passphrase' | t }}</label>
+              <input class="field" [id]="'reveal-' + g.key" name="reveal" type="password" autocomplete="current-password" [(ngModel)]="revealPass" />
+            </div>
+            <button class="btn" type="submit">{{ 'sensitive.reveal' | t }}</button>
+          </form>
+          @if (revealError()) { <p class="error m-3">{{ 'error.wrong_passphrase' | t }}</p> }
+        } @else {
+          <ul>
+            @for (r of g.rows; track r.entry.id) {
+              <li class="border-b border-line/60 last:border-b-0" [class.opacity-50]="r.entry.quantity <= 0">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="truncate normal-case tracking-normal">
+                      {{ r.item.name }}
+                      @if (r.item.traitData.caliber) { <span class="badge">{{ r.item.traitData.caliber }}</span> }
+                    </div>
+                    <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-dim">
+                      @if (r.entry.location) { <span class="normal-case tracking-normal">⌖ {{ r.entry.location }}</span> }
+                      @if (r.entry.expiry) {
+                        <span [class]="dateClass(r.entry.expiry)">
+                          {{ date(r.entry.expiry) }}
+                          @if (dateState(r.entry.expiry) === 'expired') { · {{ 'stock.expired' | t }} }
+                          @if (dateState(r.entry.expiry) === 'soon') { · {{ 'stock.expiresSoon' | t }} }
+                        </span>
+                      }
+                      @if (r.entry.serial) { <span class="font-mono normal-case">SN {{ r.entry.serial }}</span> }
+                      @if (r.entry.permit; as p) {
+                        <span [class]="p.expiry ? dateClass(p.expiry, 60) : ''">
+                          {{ 'trait.permit' | t }} {{ p.reference }} @if (p.expiry) { · {{ date(p.expiry) }} }
+                        </span>
+                      }
+                      @if (maintenanceDue(r.entry); as due) {
+                        <span [class]="dateClass(due, 14)">{{ 'trait.maintenanceDue' | t }} {{ date(due) }}</span>
+                      }
+                      @if (r.item.traitData.consumption; as c) {
+                        <span>{{ num(c.amount) }} {{ unitLabel(r.item.unit) }}/{{ 'trait.day' | t }}@if (c.perPerson) { · {{ 'trait.perPerson' | t }} }</span>
+                      }
+                      @if (totals(r); as tot) {
+                        @if (tot.kcal !== null) { <span>≈ {{ num(tot.kcal) }} kcal</span> }
+                        @if (tot.litres !== null) { <span>≈ {{ num(tot.litres) }} l</span> }
+                        @if (tot.rounds !== null) { <span>= {{ num(tot.rounds) }} {{ unitLabel('round') }}</span> }
+                      }
+                      @if (r.entry.quantity <= 0) { <span>{{ 'stock.usedUp' | t }}</span> }
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1">
+                    <button class="qty-btn" [disabled]="r.entry.quantity <= 0" (click)="adjust(r, -1)" [attr.aria-label]="'stock.takeOut' | t">−</button>
+                    <span class="min-w-20 text-center font-display text-lg">{{ num(r.entry.quantity) }} <span class="text-xs text-dim">{{ unitLabel(r.item.unit) }}</span></span>
+                    <button class="qty-btn" (click)="adjust(r, 1)" [attr.aria-label]="'stock.store' | t">+</button>
+                  </div>
+                  <button class="text-xs hover:text-accent" (click)="toggleEdit(r)">{{ 'common.edit' | t }}</button>
+                </div>
+
+                @if (editing() === r.entry.id) {
+                  <form class="flex flex-col gap-3 border-t border-line bg-black p-3" (ngSubmit)="saveEdit(r)">
+                    <!-- quantity -->
+                    <div class="flex flex-wrap items-end gap-2">
+                      <label class="block w-32"><span class="label">{{ 'stock.amount' | t }}</span>
+                        <input class="field" name="amount" type="number" min="0" step="any" [(ngModel)]="editAmount" /></label>
+                      <button class="btn px-3 py-2 text-sm" type="button" (click)="move(r, 1)">{{ 'stock.store' | t }}</button>
+                      <button class="border-2 border-ink px-3 py-2 text-sm hover:border-accent hover:text-accent" type="button" (click)="move(r, -1)">{{ 'stock.takeOut' | t }}</button>
+                    </div>
+
+                    <!-- this entry -->
+                    <div class="grid gap-3 md:grid-cols-2">
+                      <label class="block"><span class="label">{{ 'stock.location' | t }}</span>
+                        <input class="field" name="location" maxlength="120" [(ngModel)]="editLocation" /></label>
+                      @if (has(r.category, 'expiry')) {
+                        <label class="block"><span class="label">{{ 'stock.expiry' | t }}</span>
+                          <input class="field" name="expiry" type="date" [(ngModel)]="editExpiry" /></label>
+                      }
+                    </div>
+                    <div class="grid gap-3 lg:grid-cols-2"><pr-stock-trait-fields class="contents" [category]="r.category" [draft]="editStock" /></div>
+
+                    @if (has(r.category, 'maintenance')) {
+                      <div class="trait-box">
+                        <span class="trait-legend">{{ 'trait.maintenance' | t }}</span>
+                        <ul class="mb-2 text-sm">
+                          @for (l of r.entry.maintenance ?? []; track l.id) {
+                            <li class="flex gap-3 border-b border-line/50 py-1 normal-case tracking-normal"><span class="text-dim">{{ date(l.date) }}</span>{{ l.action }}</li>
+                          } @empty { <li class="hint mt-0">{{ 'trait.noMaintenance' | t }}</li> }
+                        </ul>
+                        <div class="flex flex-wrap gap-2">
+                          <input class="field mt-0 w-40" name="logDate" type="date" [(ngModel)]="logDate" />
+                          <input class="field mt-0 flex-1" name="logAction" maxlength="200" [placeholder]="'trait.maintenanceAction' | t" [(ngModel)]="logAction" />
+                          <button class="border border-ink px-3 text-sm hover:border-accent hover:text-accent" type="button" (click)="addLog(r)">+ {{ 'trait.addLog' | t }}</button>
+                        </div>
+                      </div>
+                    }
+
+                    <!-- the item (shared by all entries) -->
+                    <div class="border-t border-line pt-3">
+                      <p class="label mb-2">{{ 'stock.itemSection' | t }}</p>
+                      <div class="grid gap-3 md:grid-cols-3">
+                        <label class="block md:col-span-2"><span class="label">{{ 'stock.item' | t }}</span>
+                          <input class="field" name="itemName" maxlength="120" [(ngModel)]="editItemName" /></label>
+                        <label class="block"><span class="label">{{ 'stock.unit' | t }}</span>
+                          <select class="field" name="itemUnit" [ngModel]="editUnit()" (ngModelChange)="editUnit.set($event)">
+                            @for (u of unitsFor(r.category, r.item.unit); track u) { <option [value]="u">{{ unitLabel(u) }}</option> }
+                          </select></label>
+                      </div>
+                      <div class="mt-3 grid gap-3 lg:grid-cols-2">
+                        <pr-item-trait-fields class="contents" [category]="r.category" [unit]="editUnit()" [draft]="editItem" [openNutrition]="true" />
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-end gap-3">
+                      @if (confirming() === r.entry.id) {
+                        <span class="text-xs normal-case tracking-normal">{{ 'common.confirmDelete' | t }}</span>
+                        <button type="button" class="text-xs text-red-400 underline" (click)="remove(r)">{{ 'common.yes' | t }}</button>
+                        <button type="button" class="text-xs text-dim underline" (click)="confirming.set(null)">{{ 'common.no' | t }}</button>
+                      } @else {
+                        <button type="button" class="text-xs text-dim hover:text-red-400" (click)="confirming.set(r.entry.id)">{{ 'common.delete' | t }}</button>
+                      }
+                      <button type="button" class="text-sm text-dim hover:text-ink" (click)="editing.set(null)">{{ 'common.cancel' | t }}</button>
+                      <button class="btn px-4 py-1" type="submit">{{ 'common.save' | t }}</button>
+                    </div>
+                  </form>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+  </section>
+}

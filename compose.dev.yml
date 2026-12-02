@@ -1,0 +1,105 @@
+# Whole stack in containers with live reload:  pnpm dev   (docker compose -f compose.dev.yml up --build --watch)
+# Source folders are synced into the running containers; tsx watch / ng serve pick up changes instantly.
+#
+#   Frontend  http://localhost:4200      API  http://localhost:3000      Postgres  localhost:5433
+name: preppr-dev
+
+x-db: &db
+  DATABASE_URL: postgres://preppr:preppr@postgres:5432/preppr
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: preppr
+      POSTGRES_PASSWORD: preppr
+      POSTGRES_DB: preppr
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U preppr -d preppr"]
+      interval: 3s
+      retries: 20
+
+  migrate:
+    build: { context: ., target: api }
+    working_dir: /app/packages/core
+    command: ["node", "--import", "tsx", "src/migrate.ts"]
+    environment:
+      <<: *db
+    depends_on:
+      postgres: { condition: service_healthy }
+    develop:
+      watch:
+        - action: sync+restart # re-run migrate when a migration is added
+          path: ./packages/core/migrations
+          target: /app/packages/core/migrations
+
+  api:
+    build: { context: ., target: api }
+    command: ["pnpm", "exec", "tsx", "watch", "src/server.ts"]
+    environment:
+      <<: *db
+      NODE_ENV: development
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    develop:
+      watch:
+        - action: sync
+          path: ./apps/api/src
+          target: /app/apps/api/src
+        - action: sync
+          path: ./packages/core/src
+          target: /app/packages/core/src
+        - action: rebuild
+          path: ./apps/api/package.json
+        - action: rebuild
+          path: ./pnpm-lock.yaml
+        - action: rebuild
+          path: ./package.json
+        - action: rebuild
+          path: ./packages/core/package.json
+
+  web:
+    build: { context: ., target: base }
+    working_dir: /app/apps/web
+    command: ["pnpm", "exec", "ng", "serve", "--host", "0.0.0.0", "--port", "4200"]
+    environment:
+      API_URL: http://api:3000
+      NG_CLI_ANALYTICS: "false"
+    ports:
+      - "4200:4200"
+    depends_on:
+      api: { condition: service_started }
+    develop:
+      watch:
+        - action: sync
+          path: ./apps/web/src
+          target: /app/apps/web/src
+        - action: sync
+          path: ./packages/core/src
+          target: /app/packages/core/src
+        - action: sync+restart # dev server reads these only at start
+          path: ./apps/web/angular.json
+          target: /app/apps/web/angular.json
+        - action: sync+restart
+          path: ./apps/web/tailwind.config.js
+          target: /app/apps/web/tailwind.config.js
+        - action: sync+restart
+          path: ./apps/web/proxy.conf.mjs
+          target: /app/apps/web/proxy.conf.mjs
+        - action: rebuild
+          path: ./apps/web/package.json
+        - action: rebuild
+          path: ./pnpm-lock.yaml
+        - action: rebuild
+          path: ./package.json
+
+volumes:
+  pgdata:
+    name: preppr_pgdata

@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/.angular
+**/out-tsc
+.env
+.env.*
+.git
+.idea
+.vscode
+.claude
+*.iml

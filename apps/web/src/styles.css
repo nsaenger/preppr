@@ -1,0 +1,80 @@
+/* Fonts are bundled locally — no requests to third-party font hosts. */
+@import '@fontsource/chakra-petch/500.css';
+@import '@fontsource/chakra-petch/700.css';
+@import '@fontsource/share-tech-mono/400.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --pr-bg: #0b0f0a;
+  --pr-surface: #141a12;
+  --pr-surface-2: #1c2418;
+  --pr-line: #2a3322;
+  --pr-accent: #f5b800;
+  --pr-ink: #e8e8de;
+  --pr-dim: #8a9078;
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--pr-bg);
+  color: var(--pr-ink);
+  font-family: 'Chakra Petch', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+@layer components {
+  .hatch {
+    background-image: repeating-linear-gradient(-45deg, var(--pr-line) 0 2px, transparent 2px 14px);
+  }
+  .panel {
+    @apply border border-line bg-surface;
+  }
+  .panel-accent {
+    @apply border-2 border-accent bg-black;
+  }
+  .tag {
+    @apply bg-accent px-2 font-display font-bold text-black;
+  }
+  .label {
+    @apply font-mono text-[10px] text-dim;
+  }
+  .field {
+    @apply mt-1 w-full border border-line bg-black px-3 py-2 normal-case tracking-normal text-ink outline-none focus:border-accent;
+  }
+  .btn {
+    @apply border-2 border-accent bg-accent px-4 py-2 font-display font-bold text-black hover:bg-transparent hover:text-accent disabled:opacity-50;
+  }
+  .hint {
+    @apply mt-2 text-sm normal-case tracking-normal text-dim;
+  }
+  .error {
+    @apply border border-red-500 px-3 py-2 text-sm normal-case tracking-normal text-red-400;
+  }
+  .trait-box {
+    @apply border border-line bg-surface-2 p-3;
+  }
+  .trait-legend {
+    @apply mb-1 px-1 text-sm text-accent;
+  }
+  .badge {
+    @apply ml-2 inline-block border border-line px-1 font-mono text-xs normal-case text-dim;
+  }
+  .chip {
+    @apply border border-line px-3 py-1 text-sm normal-case tracking-normal hover:border-accent;
+  }
+  .chip-on {
+    @apply border-accent bg-accent text-black;
+  }
+  .qty-btn {
+    @apply h-8 w-8 border border-line bg-surface-2 font-display text-lg hover:border-accent hover:text-accent disabled:opacity-30 disabled:hover:border-line disabled:hover:text-ink;
+  }
+  .rail-btn {
+    @apply block w-full border border-line bg-surface-2 px-3 py-2 text-left text-sm text-ink hover:border-accent hover:text-accent;
+  }
+}

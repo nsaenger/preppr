@@ -1,0 +1,68 @@
+# Runs the published images from docker.ninesun.de/preppr; building lives in compose.build.yml.
+#   docker login docker.ninesun.de
+#   docker compose -f compose.deploy.yml pull && docker compose -f compose.deploy.yml up -d
+#
+# Hosts (TLS terminates at your reverse proxy, which forwards plain HTTP to these ports):
+#   preppr.ninesun.de      -> site  ${BIND_ADDR}:${SITE_PORT}   (default 127.0.0.1:8081)
+#   app.preppr.ninesun.de  -> web   ${BIND_ADDR}:${WEB_PORT}    (default 127.0.0.1:8080)
+#   The API is not published; the web container proxies app.preppr.ninesun.de/api/ to it.
+#   If the reverse proxy runs in Docker, set BIND_ADDR=0.0.0.0 or attach it to this project's network.
+#
+# Values come from the shell environment of whoever runs compose (or a .env file next to this one).
+# Set POSTGRES_PASSWORD; the fallback is for local tests only.
+# Self-hosters can drop the `site` service; it is only the public landing page.
+name: preppr-deploy
+
+x-db: &db
+  DATABASE_URL: postgres://preppr:${POSTGRES_PASSWORD:-preppr}@postgres:5432/preppr
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: preppr
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-preppr}
+      POSTGRES_DB: preppr
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U preppr -d preppr"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  migrate:
+    image: docker.ninesun.de/preppr/api:${PREPPR_TAG:-latest}
+    working_dir: /app/packages/core
+    command: ["node", "--import", "tsx", "src/migrate.ts"]
+    environment:
+      <<: *db
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    image: docker.ninesun.de/preppr/api:${PREPPR_TAG:-latest}
+    environment:
+      <<: *db
+      PORT: 3000
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  web:
+    image: docker.ninesun.de/preppr/web:${PREPPR_TAG:-latest}
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${WEB_PORT:-8080}:80"
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+  site:
+    image: docker.ninesun.de/preppr/site:${PREPPR_TAG:-latest}
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${SITE_PORT:-8081}:80"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

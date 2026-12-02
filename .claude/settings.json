@@ -1,0 +1,86 @@
+{
+  "permissions": {
+    "disableBypassPermissionsMode": "disable",
+    "blockReadsOutsideWorkingDirectories": false,
+    "deny": [
+      "Bash(git push *)",
+      "PowerShell(git push *)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Edit(./.env)",
+      "Edit(./.env.*)",
+      "Edit(./.claude/**)",
+      "Edit(./.git/**)",
+      "Edit(./.gitignore)",
+      "Edit(./.gitattributes)",
+      "Edit(./docker-compose*.yml)"
+    ],
+    "ask": [
+      "Bash(git commit *)",
+      "PowerShell(git commit *)",
+      "Bash(git rm *)",
+      "PowerShell(git rm *)",
+      "Bash(git mv *)",
+      "PowerShell(git mv *)",
+      "Bash(npm install)",
+      "Bash(npm install *)",
+      "Bash(npm i)",
+      "Bash(npm i *)",
+      "Bash(npx *)",
+      "Bash(pnpm install)",
+      "Bash(pnpm install *)",
+      "Bash(pnpm i)",
+      "Bash(pnpm i *)",
+      "Bash(pnpm add *)",
+      "Bash(pnpm remove *)",
+      "Bash(pnpm rm *)",
+      "Bash(pnpm update *)",
+      "Bash(pnpm up *)",
+      "Bash(pnpm dlx *)",
+      "Bash(pnpx *)"
+    ]
+  },
+  "autoMemoryEnabled": false,
+  "attribution": { "commit": "", "pr": "" },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "autoAllowBashIfSandboxed": false,
+    "allowUnsandboxedCommands": false,
+    "filesystem": {
+      "denyRead": ["/home", "/mnt", "/root", "/media", "/srv", "/run/user", "/tmp"],
+      "allowRead": [
+        ".",
+        "/tmp/claude-1000",
+        "/home/nico/.nvm",
+        "/home/nico/.npm",
+        "/home/nico/.local/share/pnpm",
+        "/home/nico/.cache/pnpm",
+        "/home/nico/.local/state/pnpm"
+      ],
+      "allowWrite": [
+        "/home/nico/.local/share/pnpm/store",
+        "/home/nico/.cache/pnpm",
+        "/home/nico/.local/state/pnpm"
+      ]
+    },
+    "network": {
+      "allowedDomains": []
+    }
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.mjs\"",
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}
